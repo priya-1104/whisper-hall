@@ -94,6 +94,52 @@
         setTimeout(() => this.tone(f, 0.25, "sine", 0.09), i * 90);
       });
     }
+
+    whisper(pan = 0, intensity = 0.4, directionType = "forward") {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const duration = 0.55;
+
+      // Filtered noise burst for breathy whisper
+      const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
+      }
+
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      // Distinct formant frequencies for left, right, and forward whispers
+      const baseFreq = directionType === "left" ? 680 : directionType === "right" ? 920 : 1240;
+      filter.frequency.setValueAtTime(baseFreq + intensity * 320, now);
+      filter.Q.setValueAtTime(directionType === "forward" ? 3.5 : 2.2, now);
+
+      const gain = this.ctx.createGain();
+      const vol = 0.015 + intensity * 0.075;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.12);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      const panner = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+      if (panner) {
+        panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), now);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(panner);
+        panner.connect(this.ctx.destination);
+      } else {
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+      }
+
+      noise.start(now);
+      noise.stop(now + duration);
+    }
   }
 
   const sfx = new SoundEngine();
@@ -187,6 +233,7 @@
   let lastTime = 0;
   let stepTimer = 0;
   let creakCooldown = 0;
+  let whisperTimer = 0;
   let dangerPulse = 0;
 
   // --- Offscreen Procedural Textures & Lighting ---
@@ -308,6 +355,7 @@
     elapsedTime = 0;
     stepTimer = 0;
     creakCooldown = 0;
+    whisperTimer = 1.2;
     dangerPulse = 0;
     updateHUD();
   }
@@ -606,6 +654,38 @@
     // Danger pulse when any watcher is chasing
     const chasing = watchers.some((w) => w.mode === "chase");
     dangerPulse = chasing ? Math.min(1, dangerPulse + dt * 3) : Math.max(0, dangerPulse - dt * 2);
+
+    // Directional Whisper Audio Clues toward the correct route (nearest shard or exit)
+    whisperTimer -= dt;
+    if (whisperTimer <= 0) {
+      let target = null;
+      let minDist = Infinity;
+      for (const s of shards) {
+        if (!s.collected) {
+          const d = Math.hypot(s.x - player.x, s.y - player.y);
+          if (d < minDist) {
+            minDist = d;
+            target = s;
+          }
+        }
+      }
+      if (!target) {
+        target = { x: EXIT_GATE.x + EXIT_GATE.w / 2, y: EXIT_GATE.y + EXIT_GATE.h / 2 };
+        minDist = Math.hypot(target.x - player.x, target.y - player.y);
+      }
+
+      const angleToTarget = Math.atan2(target.y - player.y, target.x - player.x);
+      let relAngle = angleToTarget - player.angle;
+      while (relAngle > Math.PI) relAngle -= Math.PI * 2;
+      while (relAngle < -Math.PI) relAngle += Math.PI * 2;
+
+      const pan = Math.sin(relAngle);
+      const directionType = Math.abs(relAngle) < 0.45 ? "forward" : relAngle < 0 ? "left" : "right";
+      const intensity = Math.max(0.15, Math.min(1, 1 - minDist / 650));
+
+      sfx.whisper(pan, intensity, directionType);
+      whisperTimer = 2.4 - intensity * 1.1;
+    }
 
     updateHUD(collectedCount);
   }
