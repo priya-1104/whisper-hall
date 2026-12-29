@@ -104,7 +104,14 @@ body {
 
 .hud-actions {
   display: flex;
+  align-items: center;
   gap: 8px;
+}
+
+#volume-slider {
+  width: 72px;
+  accent-color: var(--accent);
+  cursor: pointer;
 }
 
 .hud-actions button {

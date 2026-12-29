@@ -11,6 +11,7 @@
   const healthBarEl = document.getElementById("health-bar");
   const noiseBarEl = document.getElementById("noise-bar");
   const staminaBarEl = document.getElementById("stamina-bar");
+  const volumeSliderEl = document.getElementById("volume-slider");
   const muteBtn = document.getElementById("mute-btn");
   const pauseBtn = document.getElementById("pause-btn");
 
@@ -29,26 +30,67 @@
   class SoundEngine {
     constructor() {
       this.ctx = null;
+      this.masterGain = null;
+      this.ambienceStarted = false;
       this.muted = false;
+      this.volume = 0.75;
     }
 
     init() {
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (AudioCtx) this.ctx = new AudioCtx();
+        if (AudioCtx) {
+          this.ctx = new AudioCtx();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = this.muted ? 0 : this.volume;
+          this.masterGain.connect(this.ctx.destination);
+        }
       }
       if (this.ctx && this.ctx.state === "suspended") {
         this.ctx.resume();
+      }
+      if (this.ctx && !this.ambienceStarted) {
+        this.startAmbience();
+      }
+    }
+
+    setVolume(val) {
+      this.volume = Math.max(0, Math.min(1, val));
+      if (this.masterGain && this.ctx) {
+        this.masterGain.gain.setValueAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime);
       }
     }
 
     toggleMute() {
       this.muted = !this.muted;
       muteBtn.textContent = this.muted ? "🔇" : "🔊";
+      if (this.masterGain && this.ctx) {
+        this.masterGain.gain.setValueAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime);
+      }
+    }
+
+    startAmbience() {
+      if (!this.ctx || !this.masterGain) return;
+      this.ambienceStarted = true;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 140;
+      const ambGain = this.ctx.createGain();
+      ambGain.gain.value = 0.045;
+      filter.connect(ambGain);
+      ambGain.connect(this.masterGain);
+
+      [46, 48.5].forEach((freq) => {
+        const osc = this.ctx.createOscillator();
+        osc.type = "sawtooth";
+        osc.frequency.value = freq;
+        osc.connect(filter);
+        osc.start();
+      });
     }
 
     tone(freq, duration, type = "sine", gainVal = 0.08, slideTo = null) {
-      if (this.muted || !this.ctx) return;
+      if (this.muted || !this.ctx || !this.masterGain) return;
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -60,7 +102,7 @@
       gain.gain.setValueAtTime(gainVal, now);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.masterGain);
       osc.start(now);
       osc.stop(now + duration);
     }
@@ -94,6 +136,19 @@
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
         setTimeout(() => this.tone(f, 0.25, "sine", 0.09), i * 90);
       });
+    }
+
+    doorUnlock() {
+      this.tone(220, 0.14, "square", 0.06, 330);
+      setTimeout(() => this.tone(440, 0.2, "triangle", 0.07), 90);
+    }
+
+    doorOpen() {
+      this.tone(130, 0.35, "sawtooth", 0.06, 85);
+    }
+
+    wallBump() {
+      this.tone(68, 0.06, "sine", 0.045, 40);
     }
 
     whisper(pan = 0, intensity = 0.4, directionType = "forward") {
@@ -131,11 +186,11 @@
         noise.connect(filter);
         filter.connect(gain);
         gain.connect(panner);
-        panner.connect(this.ctx.destination);
+        panner.connect(this.masterGain || this.ctx.destination);
       } else {
         noise.connect(filter);
         filter.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(this.masterGain || this.ctx.destination);
       }
 
       noise.start(now);
@@ -883,6 +938,7 @@
     noiseLevel = Math.max(0, noiseLevel - (player.inShadow ? 28 : 18) * dt);
 
     // Collect shards
+    const prevCollected = shards.filter((s) => s.collected).length;
     for (const s of shards) {
       s.pulse += dt * 3.5;
       if (!s.collected && Math.hypot(player.x - s.x, player.y - s.y) < player.r + s.r + 4) {
@@ -893,9 +949,13 @@
     }
 
     const collectedCount = shards.filter((s) => s.collected).length;
+    if (prevCollected < totalShards && collectedCount === totalShards) {
+      sfx.doorUnlock();
+    }
 
     // Check exit
     if (collectedCount === totalShards && pointInRect(player.x, player.y, EXIT_GATE)) {
+      sfx.doorOpen();
       if (levelIndex < 5) {
         sfx.win();
         resetGame(levelIndex + 1);
@@ -1434,6 +1494,9 @@
   document.getElementById("play-again-btn").addEventListener("click", startGame);
   pauseBtn.addEventListener("click", togglePause);
   muteBtn.addEventListener("click", () => sfx.toggleMute());
+  volumeSliderEl.addEventListener("input", (e) => {
+    sfx.setVolume(Number(e.target.value) / 100);
+  });
 
   // Initialize background preview & start loop
   resetGame();
