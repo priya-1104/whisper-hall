@@ -6,6 +6,8 @@
 
   const hud = document.getElementById("hud");
   const shardCountEl = document.getElementById("shard-count");
+  const moveStateEl = document.getElementById("move-state");
+  const healthBarEl = document.getElementById("health-bar");
   const noiseBarEl = document.getElementById("noise-bar");
   const staminaBarEl = document.getElementById("stamina-bar");
   const muteBtn = document.getElementById("mute-btn");
@@ -254,7 +256,14 @@
       x: 85,
       y: 285,
       r: 12,
+      vx: 0,
+      vy: 0,
       angle: 0,
+      walkCycle: 0,
+      moveState: "idle", // idle | sneaking | walking | dashing
+      health: 100,
+      maxHealth: 100,
+      invulnTimer: 0,
       speed: 155,
       sneakSpeed: 82,
       dashSpeed: 340,
@@ -416,14 +425,38 @@
       player.stamina = Math.min(100, player.stamina + 20 * dt);
     }
 
-    // Move player
-    let spd = player.speed;
-    if (player.dashTimer > 0) spd = player.dashSpeed;
-    else if (sneaking) spd = player.sneakSpeed;
+    // Move player with smooth acceleration & movement state tracking
+    let targetSpd = player.speed;
+    if (player.dashTimer > 0) {
+      targetSpd = player.dashSpeed;
+      player.moveState = "dashing";
+    } else if (moving && sneaking) {
+      targetSpd = player.sneakSpeed;
+      player.moveState = "sneaking";
+    } else if (moving) {
+      player.moveState = "walking";
+    } else {
+      targetSpd = 0;
+      player.moveState = "idle";
+    }
 
-    player.x += ix * spd * dt;
-    player.y += iy * spd * dt;
+    const accel = Math.min(1, dt * 14);
+    player.vx += (ix * targetSpd - player.vx) * accel;
+    player.vy += (iy * targetSpd - player.vy) * accel;
+
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
+
+    // Boundary restrictions & wall collision
+    player.x = Math.max(20 + player.r, Math.min(W - 20 - player.r, player.x));
+    player.y = Math.max(20 + player.r, Math.min(H - 20 - player.r, player.y));
     resolveWalls(player);
+
+    if (player.invulnTimer > 0) player.invulnTimer -= dt;
+    const actualSpeed = Math.hypot(player.vx, player.vy);
+    if (actualSpeed > 8) {
+      player.walkCycle += dt * (actualSpeed * 0.085);
+    }
 
     player.inShadow = SHADOWS.some((s) => pointInRect(player.x, player.y, s));
 
@@ -522,16 +555,29 @@
 
       resolveWalls(w);
 
-      // Catch player
-      if (Math.hypot(player.x - w.x, player.y - w.y) < player.r + w.r - 2) {
-        state = "gameover";
+      // Watcher contact damage with invulnerability frames
+      if (player.invulnTimer <= 0 && Math.hypot(player.x - w.x, player.y - w.y) < player.r + w.r - 2) {
+        player.health = Math.max(0, player.health - 35);
+        player.invulnTimer = 1.25;
         sfx.caught();
-        gameoverReasonEl.textContent =
-          w.mode === "chase"
-            ? "A Hall Watcher spotted you in the corridor."
-            : "A Hall Watcher tracked your echo.";
-        showOverlay(gameoverScreen);
-        return;
+        spawnParticles(player.x, player.y, "#f43f5e", 14);
+
+        // Knockback away from watcher
+        const kx = player.x - w.x;
+        const ky = player.y - w.y;
+        const klen = Math.hypot(kx, ky) || 1;
+        player.vx = (kx / klen) * 240;
+        player.vy = (ky / klen) * 240;
+
+        if (player.health <= 0) {
+          state = "gameover";
+          gameoverReasonEl.textContent =
+            w.mode === "chase"
+              ? "A Hall Watcher caught you in the corridor."
+              : "A Hall Watcher tracked your echo.";
+          showOverlay(gameoverScreen);
+          return;
+        }
       }
     }
 
@@ -566,6 +612,8 @@
 
   function updateHUD(collectedCount = 0) {
     shardCountEl.textContent = `${collectedCount} / ${TOTAL_SHARDS}`;
+    moveStateEl.textContent = player.moveState.toUpperCase();
+    healthBarEl.style.width = `${Math.round((player.health / player.maxHealth) * 100)}%`;
     noiseBarEl.style.width = `${Math.round(noiseLevel)}%`;
     staminaBarEl.style.width = `${Math.round(player.stamina)}%`;
   }
@@ -690,15 +738,33 @@
       ctx.restore();
     }
 
-    // 8. Player
+    // 8. Animated Playable Character
     ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.rotate(player.angle);
+    const stride = player.moveState === "idle" ? 0 : Math.sin(player.walkCycle) * 3.5;
+    const bob = player.moveState === "idle" ? 0 : Math.abs(Math.cos(player.walkCycle)) * 1.2;
+    const flashDamage = player.invulnTimer > 0 && Math.floor(player.invulnTimer * 12) % 2 === 0;
+
+    // Shoulders / animated arms
+    ctx.fillStyle = flashDamage ? "#f43f5e" : player.inShadow ? "rgba(94, 234, 212, 0.35)" : "#475569";
     ctx.beginPath();
-    ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
-    ctx.fillStyle = player.inShadow ? "rgba(94, 234, 212, 0.5)" : "#e2e8f0";
+    ctx.arc(stride, -9, 4.2, 0, Math.PI * 2);
+    ctx.arc(-stride, 9, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Body / head
+    ctx.beginPath();
+    ctx.arc(0, 0, player.r - 1 + bob * 0.4, 0, Math.PI * 2);
+    ctx.fillStyle = flashDamage ? "#fda4af" : player.inShadow ? "rgba(94, 234, 212, 0.5)" : "#e2e8f0";
     ctx.fill();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = "#5eead4";
+    ctx.strokeStyle = flashDamage ? "#f43f5e" : "#5eead4";
     ctx.stroke();
+
+    // Flashlight emitter
+    ctx.fillStyle = "#fde68a";
+    ctx.fillRect(player.r - 3, -2, 5, 4);
     ctx.restore();
 
     // 9. Particles
