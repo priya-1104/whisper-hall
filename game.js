@@ -258,12 +258,77 @@
         { x: 675, y: 260, r: 13, vx: 0, vy: 70, minX: 675, maxX: 675, minY: 235, maxY: 370 }
       ],
       timeLimit: 90,
+      decoys: [],
       sconces: [
         { x: 175, y: 270, phase: 0.4, color: "rgba(255, 165, 85, 0.28)" },
         { x: 350, y: 350, phase: 1.7, color: "rgba(255, 145, 70, 0.24)" },
         { x: 550, y: 170, phase: 2.9, color: "rgba(255, 165, 85, 0.25)" },
         { x: 720, y: 300, phase: 4.1, color: "rgba(220, 80, 90, 0.22)" },
         { x: 890, y: 80, phase: 5.2, color: "rgba(94, 234, 212, 0.22)" }
+      ]
+    },
+    3: {
+      name: "ECHOING LABYRINTH",
+      playerStart: { x: 65, y: 300 },
+      walls: [
+        { x: 0, y: 0, w: W, h: 20 },
+        { x: 0, y: H - 20, w: W, h: 20 },
+        { x: 0, y: 0, w: 20, h: H },
+        { x: W - 20, y: 0, w: 20, h: H },
+        // Multi-path branching corridors
+        { x: 150, y: 20, w: 22, h: 210 },
+        { x: 150, y: 360, w: 22, h: 220 },
+        { x: 310, y: 110, w: 22, h: 170 },
+        { x: 310, y: 340, w: 22, h: 160 },
+        { x: 310, y: 110, w: 190, h: 22 },
+        { x: 310, y: 480, w: 210, h: 22 },
+        { x: 480, y: 210, w: 22, h: 190 },
+        { x: 630, y: 20, w: 22, h: 220 },
+        { x: 630, y: 330, w: 22, h: 250 },
+        { x: 780, y: 120, w: 22, h: 190 },
+        { x: 780, y: 390, w: 22, h: 190 }
+      ],
+      creaks: [
+        { x: 205, y: 245, w: 80, h: 75 },
+        { x: 525, y: 265, w: 80, h: 70 },
+        { x: 685, y: 140, w: 75, h: 75 }
+      ],
+      shadows: [
+        { x: 45, y: 50, w: 80, h: 75 },
+        { x: 360, y: 260, w: 90, h: 80 },
+        { x: 680, y: 450, w: 80, h: 85 }
+      ],
+      exit: { x: 895, y: 265, w: 45, h: 70 },
+      shards: [
+        { x: 230, y: 75 },
+        { x: 400, y: 430 },
+        { x: 560, y: 150 },
+        { x: 710, y: 510 },
+        { x: 845, y: 75 }
+      ],
+      watchers: [
+        { waypoints: [{ x: 230, y: 140 }, { x: 230, y: 490 }], speed: 88 },
+        { waypoints: [{ x: 560, y: 90 }, { x: 560, y: 480 }], speed: 92 },
+        { waypoints: [{ x: 845, y: 140 }, { x: 845, y: 490 }], speed: 95 }
+      ],
+      movingBlocks: [
+        { x: 360, y: 195, w: 50, h: 22, axis: "x", range: 70, speed: 2.1, phase: 0 },
+        { x: 675, y: 260, w: 22, h: 50, axis: "y", range: 75, speed: 2.2, phase: 1.5 }
+      ],
+      shadowEnemies: [
+        { x: 400, y: 310, r: 13, vx: 68, vy: 0, minX: 345, maxX: 460, minY: 310, maxY: 310 },
+        { x: 715, y: 300, r: 13, vx: 0, vy: 75, minX: 715, maxX: 715, minY: 220, maxY: 410 }
+      ],
+      decoys: [
+        { x: 230, y: 520 },
+        { x: 420, y: 65 },
+        { x: 710, y: 65 }
+      ],
+      timeLimit: 105,
+      sconces: [
+        { x: 150, y: 295, phase: 0.3, color: "rgba(255, 165, 85, 0.25)" },
+        { x: 480, y: 305, phase: 1.6, color: "rgba(220, 80, 90, 0.22)" },
+        { x: 780, y: 350, phase: 3.1, color: "rgba(94, 234, 212, 0.22)" }
       ]
     }
   };
@@ -651,9 +716,9 @@
 
     // Check exit
     if (collectedCount === totalShards && pointInRect(player.x, player.y, EXIT_GATE)) {
-      if (levelIndex === 1) {
+      if (levelIndex < 3) {
         sfx.win();
-        resetGame(2);
+        resetGame(levelIndex + 1);
         return;
       }
       state = "victory";
@@ -795,13 +860,27 @@
       const baseIntensity = Math.max(0.15, Math.min(1, 1 - minDist / 650));
       const intensity = Math.min(1, baseIntensity * (player.moveState === "sneaking" ? 1.15 : 1));
 
-      sfx.whisper(pan, intensity, directionType);
-      whisperFeedback = {
-        angle: angleToTarget,
-        intensity,
-        alpha: 0.45 + intensity * 0.55,
-        direction: directionType
-      };
+      const decoys = LEVELS[levelIndex].decoys || [];
+      const useDecoy = decoys.length > 0 && Math.random() < 0.32;
+      if (useDecoy) {
+        const decoy = decoys[Math.floor(Math.random() * decoys.length)];
+        const dAngle = Math.atan2(decoy.y - player.y, decoy.x - player.x);
+        let dRel = dAngle - player.angle;
+        while (dRel > Math.PI) dRel -= Math.PI * 2;
+        while (dRel < -Math.PI) dRel += Math.PI * 2;
+        const dDir = Math.abs(dRel) < 0.45 ? "forward" : dRel < 0 ? "left" : "right";
+        sfx.whisper(Math.sin(dRel), 0.25, dDir);
+        whisperFeedback = { angle: dAngle, intensity: 0.25, alpha: 0.45, direction: dDir, isDecoy: true };
+      } else {
+        sfx.whisper(pan, intensity, directionType);
+        whisperFeedback = {
+          angle: angleToTarget,
+          intensity,
+          alpha: 0.45 + intensity * 0.55,
+          direction: directionType,
+          isDecoy: false
+        };
+      }
       whisperTimer = 2.2 - intensity * 1.05;
     }
 
@@ -1087,9 +1166,12 @@
       const spread = 0.35 + whisperFeedback.intensity * 0.35;
       ctx.beginPath();
       ctx.arc(0, 0, radius, whisperFeedback.angle - spread, whisperFeedback.angle + spread);
-      ctx.strokeStyle = `rgba(94, 234, 212, ${(whisperFeedback.alpha * 0.85).toFixed(2)})`;
+      const arcColor = whisperFeedback.isDecoy
+        ? `rgba(245, 158, 11, ${(whisperFeedback.alpha * 0.65).toFixed(2)})`
+        : `rgba(94, 234, 212, ${(whisperFeedback.alpha * 0.85).toFixed(2)})`;
+      ctx.strokeStyle = arcColor;
       ctx.lineWidth = 2 + whisperFeedback.intensity * 2.5;
-      ctx.shadowColor = "#5eead4";
+      ctx.shadowColor = whisperFeedback.isDecoy ? "#f59e0b" : "#5eead4";
       ctx.shadowBlur = 10 * whisperFeedback.intensity;
       ctx.stroke();
       ctx.restore();
