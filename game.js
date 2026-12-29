@@ -5,8 +5,11 @@
   const ctx = canvas.getContext("2d");
 
   const hud = document.getElementById("hud");
+  const levelDisplayEl = document.getElementById("level-display");
+  const scoreDisplayEl = document.getElementById("score-display");
   const timeLeftEl = document.getElementById("time-left");
   const shardCountEl = document.getElementById("shard-count");
+  const whisperDirEl = document.getElementById("whisper-dir");
   const moveStateEl = document.getElementById("move-state");
   const healthBarEl = document.getElementById("health-bar");
   const noiseBarEl = document.getElementById("noise-bar");
@@ -545,6 +548,7 @@
   let keys = {};
   let player, shards, watchers, movingBlocks, shadowEnemies, voidFloors, ripples, particles, dustMotes, sconces;
   let noiseLevel = 0;
+  let score = 0;
   let elapsedTime = 0;
   let timeRemaining = null;
   let lastTime = 0;
@@ -699,7 +703,8 @@
 
   function startGame() {
     sfx.init();
-    resetGame();
+    score = 0;
+    resetGame(1);
     state = "playing";
     hud.classList.remove("hidden");
     showOverlay(null);
@@ -943,6 +948,7 @@
       s.pulse += dt * 3.5;
       if (!s.collected && Math.hypot(player.x - s.x, player.y - s.y) < player.r + s.r + 4) {
         s.collected = true;
+        score += 100;
         sfx.shard();
         spawnParticles(s.x, s.y, "#5eead4", 16);
       }
@@ -956,6 +962,7 @@
     // Check exit
     if (collectedCount === totalShards && pointInRect(player.x, player.y, EXIT_GATE)) {
       sfx.doorOpen();
+      score += 250 * levelIndex + (timeRemaining ? Math.round(timeRemaining * 5) : 0);
       if (levelIndex < 5) {
         sfx.win();
         resetGame(levelIndex + 1);
@@ -1131,8 +1138,18 @@
   }
 
   function updateHUD(collectedCount = 0) {
+    levelDisplayEl.textContent = `${levelIndex} / 5`;
+    scoreDisplayEl.textContent = `${score}`;
     timeLeftEl.textContent = timeRemaining === null ? "--" : `${Math.ceil(timeRemaining)}s`;
     shardCountEl.textContent = `${collectedCount} / ${totalShards}`;
+    const dirLabel =
+      whisperFeedback.direction === "left"
+        ? "◀ LEFT"
+        : whisperFeedback.direction === "right"
+        ? "▶ RIGHT"
+        : "▲ FWD";
+    whisperDirEl.textContent = whisperFeedback.isDecoy ? `${dirLabel}*` : dirLabel;
+    whisperDirEl.style.color = whisperFeedback.isDecoy ? "#f59e0b" : "#5eead4";
     moveStateEl.textContent = player.moveState.toUpperCase();
     healthBarEl.style.width = `${Math.round((player.health / player.maxHealth) * 100)}%`;
     noiseBarEl.style.width = `${Math.round(noiseLevel)}%`;

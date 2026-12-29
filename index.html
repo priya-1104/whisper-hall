@@ -11,16 +11,24 @@
   <div id="game-shell">
     <header id="hud" class="hidden">
       <div class="hud-group">
-        <span class="hud-label">SECTOR</span>
-        <span class="hud-value">G0226</span>
+        <span class="hud-label">LEVEL</span>
+        <span id="level-display" class="hud-value">1 / 5</span>
       </div>
       <div class="hud-group">
-        <span class="hud-label">TIME</span>
+        <span class="hud-label">SCORE</span>
+        <span id="score-display" class="hud-value">0</span>
+      </div>
+      <div class="hud-group">
+        <span class="hud-label">TIMER</span>
         <span id="time-left" class="hud-value">--</span>
       </div>
       <div class="hud-group">
-        <span class="hud-label">SHARDS</span>
+        <span class="hud-label">PROGRESS</span>
         <span id="shard-count" class="hud-value">0 / 5</span>
+      </div>
+      <div class="hud-group">
+        <span class="hud-label">WHISPER</span>
+        <span id="whisper-dir" class="hud-value">▲ FWD</span>
       </div>
       <div class="hud-group">
         <span class="hud-label">STATE</span>
