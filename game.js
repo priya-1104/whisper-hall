@@ -24,6 +24,7 @@
   const victoryScreen = document.getElementById("victory-screen");
   const gameoverReasonEl = document.getElementById("gameover-reason");
   const victoryStatsEl = document.getElementById("victory-stats");
+  const levelSelectEl = document.getElementById("level-select");
 
   const W = canvas.width;
   const H = canvas.height;
@@ -701,10 +702,39 @@
     });
   }
 
+  const STORAGE_KEY = "g0226_unlocked_level";
+  let unlockedLevel = Math.max(1, Math.min(5, Number(localStorage.getItem(STORAGE_KEY)) || 1));
+  let selectedLevel = unlockedLevel;
+
+  function saveProgress(lvl) {
+    if (lvl > unlockedLevel && lvl <= 5) {
+      unlockedLevel = lvl;
+      localStorage.setItem(STORAGE_KEY, String(unlockedLevel));
+    }
+  }
+
+  function renderLevelSelect() {
+    if (!levelSelectEl) return;
+    levelSelectEl.innerHTML = "";
+    for (let i = 1; i <= 5; i++) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `lvl-btn${i === selectedLevel ? " selected" : ""}`;
+      btn.disabled = i > unlockedLevel;
+      btn.textContent = i > unlockedLevel ? `🔒 L${i}` : `L${i}`;
+      btn.title = LEVELS[i].name;
+      btn.addEventListener("click", () => {
+        selectedLevel = i;
+        renderLevelSelect();
+      });
+      levelSelectEl.appendChild(btn);
+    }
+  }
+
   function startGame() {
     sfx.init();
     score = 0;
-    resetGame(1);
+    resetGame(selectedLevel);
     state = "playing";
     hud.classList.remove("hidden");
     showOverlay(null);
@@ -964,6 +994,9 @@
       sfx.doorOpen();
       score += 250 * levelIndex + (timeRemaining ? Math.round(timeRemaining * 5) : 0);
       if (levelIndex < 5) {
+        saveProgress(levelIndex + 1);
+        selectedLevel = levelIndex + 1;
+        renderLevelSelect();
         sfx.win();
         resetGame(levelIndex + 1);
         return;
@@ -1516,7 +1549,8 @@
   });
 
   // Initialize background preview & start loop
-  resetGame();
+  renderLevelSelect();
+  resetGame(selectedLevel);
   lastTime = performance.now();
   requestAnimationFrame(loop);
 })();
