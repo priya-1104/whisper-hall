@@ -1554,6 +1554,41 @@
     keys[e.code] = false;
   });
 
+  const menuMain = document.getElementById("menu-main");
+  const menuLevels = document.getElementById("menu-levels");
+  const menuInstructions = document.getElementById("menu-instructions");
+  const menuSound = document.getElementById("menu-sound");
+  const menuVolumeSlider = document.getElementById("menu-volume-slider");
+  const menuMuteBtn = document.getElementById("menu-mute-btn");
+
+  function showMenuSection(section) {
+    [menuMain, menuLevels, menuInstructions, menuSound].forEach((el) => {
+      if (el) el.classList.toggle("hidden-sub", el !== section);
+    });
+  }
+
+  document.getElementById("menu-levels-btn").addEventListener("click", () => showMenuSection(menuLevels));
+  document.getElementById("menu-instructions-btn").addEventListener("click", () => showMenuSection(menuInstructions));
+  document.getElementById("menu-sound-btn").addEventListener("click", () => showMenuSection(menuSound));
+  document.getElementById("menu-exit-btn").addEventListener("click", () => {
+    window.close();
+    showMenuSection(menuMain);
+  });
+  document.querySelectorAll(".back-menu-btn").forEach((btn) => {
+    btn.addEventListener("click", () => showMenuSection(menuMain));
+  });
+
+  menuVolumeSlider.addEventListener("input", (e) => {
+    const val = Number(e.target.value);
+    volumeSliderEl.value = val;
+    sfx.setVolume(val / 100);
+  });
+
+  menuMuteBtn.addEventListener("click", () => {
+    sfx.toggleMute();
+    menuMuteBtn.textContent = sfx.muted ? "MUTED" : "UNMUTED";
+  });
+
   document.getElementById("start-btn").addEventListener("click", startGame);
   document.getElementById("resume-btn").addEventListener("click", togglePause);
   document.getElementById("restart-pause-btn").addEventListener("click", startGame);

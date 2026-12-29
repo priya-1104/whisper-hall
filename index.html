@@ -62,24 +62,60 @@
     <main id="canvas-wrap">
       <canvas id="game-canvas" width="960" height="600"></canvas>
 
-      <!-- Title Overlay -->
+      <!-- Title / Main Menu Overlay -->
       <section id="title-screen" class="overlay active">
-        <div class="panel">
+        <div class="panel horror-menu">
           <p class="eyebrow">ARCHIVE // G0226</p>
-          <h1>WHISPER HALL</h1>
+          <h1 class="horror-title">WHISPER HALL</h1>
           <p class="subtitle">
-            Collect all <strong>5 Resonance Shards</strong> and reach the
-            <strong>Exit Gate</strong>. Every step echoes—keep your noise low
-            or the Hall Watchers will hear you.
+            Listen to the echoes. Avoid the Watchers. Escape the dark.
           </p>
-          <div class="controls-grid">
-            <div><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</div>
-            <div><kbd>Shift</kbd> Sneak (Silent)</div>
-            <div><kbd>Space</kbd> Dash (Loud)</div>
-            <div><kbd>P</kbd> Pause &nbsp; <kbd>M</kbd> Mute</div>
+
+          <!-- Main Menu Buttons -->
+          <div id="menu-main" class="menu-stack">
+            <button id="start-btn" class="primary-btn" type="button">PLAY</button>
+            <button id="menu-levels-btn" class="secondary-btn" type="button">LEVEL SELECTION</button>
+            <button id="menu-instructions-btn" class="secondary-btn" type="button">INSTRUCTIONS</button>
+            <button id="menu-sound-btn" class="secondary-btn" type="button">SOUND SETTINGS</button>
+            <button id="menu-exit-btn" class="secondary-btn danger-outline" type="button">EXIT</button>
           </div>
-          <div id="level-select" class="level-select"></div>
-          <button id="start-btn" class="primary-btn" type="button">ENTER THE HALL</button>
+
+          <!-- Level Selection Submenu -->
+          <div id="menu-levels" class="menu-sub hidden-sub">
+            <h3>SELECT LEVEL</h3>
+            <div id="level-select" class="level-select"></div>
+            <button class="secondary-btn back-menu-btn" type="button">BACK</button>
+          </div>
+
+          <!-- Instructions Submenu -->
+          <div id="menu-instructions" class="menu-sub hidden-sub">
+            <h3>SURVIVAL GUIDE</h3>
+            <div class="controls-grid">
+              <div><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</div>
+              <div><kbd>Shift</kbd> Sneak (Silent)</div>
+              <div><kbd>Space</kbd> Dash (Loud)</div>
+              <div><kbd>P</kbd> Pause &nbsp; <kbd>M</kbd> Mute</div>
+            </div>
+            <p class="subtitle small">
+              Follow the <strong>teal whisper arc</strong> to locate Resonance Shards and the Exit Door.
+              Ignore <strong>amber decoy whispers</strong>. Hide in shadow alcoves to evade Watchers.
+            </p>
+            <button class="secondary-btn back-menu-btn" type="button">BACK</button>
+          </div>
+
+          <!-- Sound Settings Submenu -->
+          <div id="menu-sound" class="menu-sub hidden-sub">
+            <h3>SOUND SETTINGS</h3>
+            <div class="sound-row">
+              <span>Master Volume</span>
+              <input id="menu-volume-slider" type="range" min="0" max="100" value="75" />
+            </div>
+            <div class="sound-row">
+              <span>Audio Output</span>
+              <button id="menu-mute-btn" class="secondary-btn" type="button">UNMUTED</button>
+            </div>
+            <button class="secondary-btn back-menu-btn" type="button">BACK</button>
+          </div>
         </div>
       </section>
 

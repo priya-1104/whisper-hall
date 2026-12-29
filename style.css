@@ -293,3 +293,49 @@ kbd {
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+.horror-menu {
+  border-color: rgba(94, 234, 212, 0.25);
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.85), inset 0 0 30px rgba(94, 234, 212, 0.04);
+}
+
+.horror-title {
+  text-shadow: 0 0 18px rgba(94, 234, 212, 0.35);
+}
+
+.menu-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.menu-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hidden-sub {
+  display: none;
+}
+
+.sound-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: rgba(20, 27, 41, 0.7);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.subtitle.small {
+  font-size: 0.85rem;
+  margin-bottom: 6px;
+}
+
+.danger-outline:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}
