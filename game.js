@@ -22,7 +22,7 @@
 
   const W = canvas.width;
   const H = canvas.height;
-  const TOTAL_SHARDS = 5;
+  let totalShards = 5;
 
   // --- Procedural Web Audio ---
   class SoundEngine {
@@ -144,85 +144,118 @@
 
   const sfx = new SoundEngine();
 
-  // --- Level Geometry (960 x 600) ---
-  const WALLS = [
-    // Outer boundary
-    { x: 0, y: 0, w: W, h: 20 },
-    { x: 0, y: H - 20, w: W, h: 20 },
-    { x: 0, y: 0, w: 20, h: H },
-    { x: W - 20, y: 0, w: 20, h: H },
-    // Hallway & room dividers
-    { x: 180, y: 20, w: 22, h: 210 },
-    { x: 180, y: 330, w: 22, h: 170 },
-    { x: 350, y: 120, w: 220, h: 22 },
-    { x: 350, y: 120, w: 22, h: 180 },
-    { x: 350, y: 400, w: 240, h: 22 },
-    { x: 550, y: 220, w: 22, h: 180 },
-    { x: 720, y: 20, w: 22, h: 240 },
-    { x: 720, y: 350, w: 22, h: 230 },
-    // Pillars
-    { x: 260, y: 240, w: 36, h: 36 },
-    { x: 455, y: 260, w: 36, h: 36 },
-    { x: 640, y: 120, w: 36, h: 36 },
-    { x: 820, y: 270, w: 36, h: 36 }
-  ];
-
-  // Creaking floorboards (loud if not sneaking)
-  const CREAKS = [
-    { x: 220, y: 110, w: 95, h: 65 },
-    { x: 410, y: 315, w: 110, h: 60 },
-    { x: 600, y: 455, w: 95, h: 70 },
-    { x: 765, y: 150, w: 100, h: 75 }
-  ];
-
-  // Shadow alcoves (hide from sight cones + dampen noise)
-  const SHADOWS = [
-    { x: 45, y: 45, w: 90, h: 80 },
-    { x: 220, y: 480, w: 95, h: 75 },
-    { x: 420, y: 40, w: 100, h: 60 },
-    { x: 600, y: 250, w: 90, h: 90 },
-    { x: 780, y: 480, w: 110, h: 75 }
-  ];
-
-  const EXIT_GATE = { x: 890, y: 45, w: 45, h: 70 };
-
-  const SHARD_SPAWNS = [
-    { x: 95, y: 520 },
-    { x: 280, y: 75 },
-    { x: 470, y: 205 },
-    { x: 645, y: 525 },
-    { x: 855, y: 390 }
-  ];
-
-  const WATCHER_SPAWNS = [
-    {
-      waypoints: [
-        { x: 265, y: 120 },
-        { x: 265, y: 470 },
-        { x: 495, y: 470 },
-        { x: 495, y: 430 }
+  // --- Level Definitions (960 x 600) ---
+  const LEVELS = {
+    1: {
+      name: "TUTORIAL CORRIDOR",
+      playerStart: { x: 85, y: 300 },
+      walls: [
+        { x: 0, y: 0, w: W, h: 20 },
+        { x: 0, y: H - 20, w: W, h: 20 },
+        { x: 0, y: 0, w: 20, h: H },
+        { x: W - 20, y: 0, w: 20, h: H },
+        // Single-screen tutorial corridor walls
+        { x: 20, y: 20, w: W - 40, h: 170 },
+        { x: 20, y: 410, w: 360, h: 170 },
+        { x: 540, y: 410, w: 400, h: 170 }
       ],
-      speed: 78
+      creaks: [{ x: 260, y: 250, w: 90, h: 100 }],
+      shadows: [{ x: 140, y: 210, w: 80, h: 70 }],
+      exit: { x: 880, y: 265, w: 45, h: 70 },
+      shards: [{ x: 460, y: 500 }],
+      watchers: [],
+      sconces: [
+        { x: 120, y: 300, phase: 0.4, color: "rgba(255, 165, 85, 0.28)" },
+        { x: 460, y: 300, phase: 1.9, color: "rgba(94, 234, 212, 0.22)" },
+        { x: 820, y: 300, phase: 3.3, color: "rgba(94, 234, 212, 0.25)" }
+      ]
     },
-    {
-      waypoints: [
-        { x: 625, y: 70 },
-        { x: 625, y: 380 },
-        { x: 430, y: 380 },
-        { x: 625, y: 380 }
+    2: {
+      name: "WHISPER HALL",
+      playerStart: { x: 85, y: 285 },
+      walls: [
+        { x: 0, y: 0, w: W, h: 20 },
+        { x: 0, y: H - 20, w: W, h: 20 },
+        { x: 0, y: 0, w: 20, h: H },
+        { x: W - 20, y: 0, w: 20, h: H },
+        { x: 180, y: 20, w: 22, h: 210 },
+        { x: 180, y: 330, w: 22, h: 170 },
+        { x: 350, y: 120, w: 220, h: 22 },
+        { x: 350, y: 120, w: 22, h: 180 },
+        { x: 350, y: 400, w: 240, h: 22 },
+        { x: 550, y: 220, w: 22, h: 180 },
+        { x: 720, y: 20, w: 22, h: 240 },
+        { x: 720, y: 350, w: 22, h: 230 },
+        { x: 260, y: 240, w: 36, h: 36 },
+        { x: 455, y: 260, w: 36, h: 36 },
+        { x: 640, y: 120, w: 36, h: 36 },
+        { x: 820, y: 270, w: 36, h: 36 }
       ],
-      speed: 84
-    },
-    {
-      waypoints: [
-        { x: 790, y: 90 },
-        { x: 790, y: 510 },
-        { x: 900, y: 510 },
-        { x: 900, y: 170 }
+      creaks: [
+        { x: 220, y: 110, w: 95, h: 65 },
+        { x: 410, y: 315, w: 110, h: 60 },
+        { x: 600, y: 455, w: 95, h: 70 },
+        { x: 765, y: 150, w: 100, h: 75 }
       ],
-      speed: 88
+      shadows: [
+        { x: 45, y: 45, w: 90, h: 80 },
+        { x: 220, y: 480, w: 95, h: 75 },
+        { x: 420, y: 40, w: 100, h: 60 },
+        { x: 600, y: 250, w: 90, h: 90 },
+        { x: 780, y: 480, w: 110, h: 75 }
+      ],
+      exit: { x: 890, y: 45, w: 45, h: 70 },
+      shards: [
+        { x: 95, y: 520 },
+        { x: 280, y: 75 },
+        { x: 470, y: 205 },
+        { x: 645, y: 525 },
+        { x: 855, y: 390 }
+      ],
+      watchers: [
+        {
+          waypoints: [
+            { x: 265, y: 120 },
+            { x: 265, y: 470 },
+            { x: 495, y: 470 },
+            { x: 495, y: 430 }
+          ],
+          speed: 78
+        },
+        {
+          waypoints: [
+            { x: 625, y: 70 },
+            { x: 625, y: 380 },
+            { x: 430, y: 380 },
+            { x: 625, y: 380 }
+          ],
+          speed: 84
+        },
+        {
+          waypoints: [
+            { x: 790, y: 90 },
+            { x: 790, y: 510 },
+            { x: 900, y: 510 },
+            { x: 900, y: 170 }
+          ],
+          speed: 88
+        }
+      ],
+      sconces: [
+        { x: 175, y: 270, phase: 0.4, color: "rgba(255, 165, 85, 0.28)" },
+        { x: 350, y: 350, phase: 1.7, color: "rgba(255, 145, 70, 0.24)" },
+        { x: 550, y: 170, phase: 2.9, color: "rgba(255, 165, 85, 0.25)" },
+        { x: 720, y: 300, phase: 4.1, color: "rgba(220, 80, 90, 0.22)" },
+        { x: 890, y: 80, phase: 5.2, color: "rgba(94, 234, 212, 0.22)" }
+      ]
     }
-  ];
+  };
+
+  let levelIndex = 1;
+  let WALLS = LEVELS[1].walls;
+  let CREAKS = LEVELS[1].creaks;
+  let SHADOWS = LEVELS[1].shadows;
+  let EXIT_GATE = LEVELS[1].exit;
 
   // --- Game State ---
   let state = "title"; // title | playing | paused | gameover | victory
@@ -299,10 +332,18 @@
 
   buildTextures();
 
-  function resetGame() {
+  function resetGame(lvl = 1) {
+    levelIndex = lvl;
+    const cfg = LEVELS[levelIndex];
+    WALLS = cfg.walls;
+    CREAKS = cfg.creaks;
+    SHADOWS = cfg.shadows;
+    EXIT_GATE = cfg.exit;
+    totalShards = cfg.shards.length;
+
     player = {
-      x: 85,
-      y: 285,
+      x: cfg.playerStart.x,
+      y: cfg.playerStart.y,
       r: 12,
       vx: 0,
       vy: 0,
@@ -321,8 +362,8 @@
       inShadow: false
     };
 
-    shards = SHARD_SPAWNS.map((p) => ({ x: p.x, y: p.y, r: 9, collected: false, pulse: Math.random() * 6 }));
-    watchers = WATCHER_SPAWNS.map((w) => ({
+    shards = cfg.shards.map((p) => ({ x: p.x, y: p.y, r: 9, collected: false, pulse: Math.random() * 6 }));
+    watchers = cfg.watchers.map((w) => ({
       x: w.waypoints[0].x,
       y: w.waypoints[0].y,
       r: 14,
@@ -345,13 +386,7 @@
       r: 0.8 + Math.random() * 1.4,
       alpha: 0.15 + Math.random() * 0.35
     }));
-    sconces = [
-      { x: 175, y: 270, phase: 0.4, color: "rgba(255, 165, 85, 0.28)" },
-      { x: 350, y: 350, phase: 1.7, color: "rgba(255, 145, 70, 0.24)" },
-      { x: 550, y: 170, phase: 2.9, color: "rgba(255, 165, 85, 0.25)" },
-      { x: 720, y: 300, phase: 4.1, color: "rgba(220, 80, 90, 0.22)" },
-      { x: 890, y: 80, phase: 5.2, color: "rgba(94, 234, 212, 0.22)" }
-    ];
+    sconces = cfg.sconces;
     noiseLevel = 0;
     elapsedTime = 0;
     stepTimer = 0;
@@ -550,10 +585,15 @@
     const collectedCount = shards.filter((s) => s.collected).length;
 
     // Check exit
-    if (collectedCount === TOTAL_SHARDS && pointInRect(player.x, player.y, EXIT_GATE)) {
+    if (collectedCount === totalShards && pointInRect(player.x, player.y, EXIT_GATE)) {
+      if (levelIndex === 1) {
+        sfx.win();
+        resetGame(2);
+        return;
+      }
       state = "victory";
       sfx.win();
-      victoryStatsEl.textContent = `Escaped in ${elapsedTime.toFixed(1)}s with all ${TOTAL_SHARDS} Resonance Shards.`;
+      victoryStatsEl.textContent = `Escaped in ${elapsedTime.toFixed(1)}s with all ${totalShards} Resonance Shards.`;
       showOverlay(victoryScreen);
       return;
     }
@@ -704,7 +744,7 @@
   }
 
   function updateHUD(collectedCount = 0) {
-    shardCountEl.textContent = `${collectedCount} / ${TOTAL_SHARDS}`;
+    shardCountEl.textContent = `${collectedCount} / ${totalShards}`;
     moveStateEl.textContent = player.moveState.toUpperCase();
     healthBarEl.style.width = `${Math.round((player.health / player.maxHealth) * 100)}%`;
     noiseBarEl.style.width = `${Math.round(noiseLevel)}%`;
@@ -971,6 +1011,20 @@
     vig.addColorStop(1, `rgba(${Math.round(110 * dangerPulse)}, 0, 0, ${(0.55 + dangerPulse * 0.25).toFixed(2)})`);
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, W, H);
+
+    // 14. Level 1 Tutorial Prompt
+    if (levelIndex === 1 && state === "playing") {
+      ctx.save();
+      ctx.fillStyle = "rgba(228, 235, 245, 0.82)";
+      ctx.font = "600 13px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        "LEVEL 1: TUTORIAL CORRIDOR — Follow the whisper clues to the Resonance Shard, then reach the safe Exit.",
+        W / 2,
+        46
+      );
+      ctx.restore();
+    }
   }
 
   function loop(now) {
