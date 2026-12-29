@@ -179,18 +179,82 @@
   // --- Game State ---
   let state = "title"; // title | playing | paused | gameover | victory
   let keys = {};
-  let player, shards, watchers, ripples, particles;
+  let player, shards, watchers, ripples, particles, dustMotes, sconces;
   let noiseLevel = 0;
   let elapsedTime = 0;
   let lastTime = 0;
   let stepTimer = 0;
   let creakCooldown = 0;
+  let dangerPulse = 0;
+
+  // --- Offscreen Procedural Textures & Lighting ---
+  const lightCanvas = document.createElement("canvas");
+  lightCanvas.width = W;
+  lightCanvas.height = H;
+  const lightCtx = lightCanvas.getContext("2d");
+
+  let floorPattern = null;
+  let wallPattern = null;
+
+  function buildTextures() {
+    // Aged stone/plank floor texture (64x64)
+    const fc = document.createElement("canvas");
+    fc.width = 64;
+    fc.height = 64;
+    const fctx = fc.getContext("2d");
+    fctx.fillStyle = "#0b0e14";
+    fctx.fillRect(0, 0, 64, 64);
+    fctx.strokeStyle = "#141923";
+    fctx.lineWidth = 1;
+    for (let y = 0; y < 64; y += 16) {
+      fctx.beginPath();
+      fctx.moveTo(0, y);
+      fctx.lineTo(64, y);
+      fctx.stroke();
+      const offset = (y / 16) % 2 === 0 ? 0 : 32;
+      fctx.beginPath();
+      fctx.moveTo(offset, y);
+      fctx.lineTo(offset, y + 16);
+      fctx.stroke();
+    }
+    // Subtle grime & grain
+    for (let i = 0; i < 45; i++) {
+      fctx.fillStyle = Math.random() > 0.5 ? "rgba(0,0,0,0.28)" : "rgba(35,45,62,0.12)";
+      fctx.fillRect(Math.random() * 64, Math.random() * 64, 2, 2);
+    }
+    floorPattern = ctx.createPattern(fc, "repeat");
+
+    // Weathered stone wall texture (48x48)
+    const wc = document.createElement("canvas");
+    wc.width = 48;
+    wc.height = 48;
+    const wctx = wc.getContext("2d");
+    wctx.fillStyle = "#181d27";
+    wctx.fillRect(0, 0, 48, 48);
+    wctx.strokeStyle = "#0b0e14";
+    wctx.lineWidth = 2;
+    wctx.strokeRect(1, 1, 46, 22);
+    wctx.strokeRect(-22, 25, 46, 22);
+    wctx.strokeRect(26, 25, 46, 22);
+    // Cracks / weathering
+    wctx.strokeStyle = "rgba(0, 0, 0, 0.45)";
+    wctx.lineWidth = 1;
+    wctx.beginPath();
+    wctx.moveTo(10, 6);
+    wctx.lineTo(16, 14);
+    wctx.lineTo(13, 20);
+    wctx.stroke();
+    wallPattern = ctx.createPattern(wc, "repeat");
+  }
+
+  buildTextures();
 
   function resetGame() {
     player = {
       x: 85,
       y: 285,
       r: 12,
+      angle: 0,
       speed: 155,
       sneakSpeed: 82,
       dashSpeed: 340,
@@ -216,10 +280,26 @@
 
     ripples = [];
     particles = [];
+    dustMotes = Array.from({ length: 45 }, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      vx: (Math.random() - 0.5) * 10,
+      vy: -4 - Math.random() * 10,
+      r: 0.8 + Math.random() * 1.4,
+      alpha: 0.15 + Math.random() * 0.35
+    }));
+    sconces = [
+      { x: 175, y: 270, phase: 0.4, color: "rgba(255, 165, 85, 0.28)" },
+      { x: 350, y: 350, phase: 1.7, color: "rgba(255, 145, 70, 0.24)" },
+      { x: 550, y: 170, phase: 2.9, color: "rgba(255, 165, 85, 0.25)" },
+      { x: 720, y: 300, phase: 4.1, color: "rgba(220, 80, 90, 0.22)" },
+      { x: 890, y: 80, phase: 5.2, color: "rgba(94, 234, 212, 0.22)" }
+    ];
     noiseLevel = 0;
     elapsedTime = 0;
     stepTimer = 0;
     creakCooldown = 0;
+    dangerPulse = 0;
     updateHUD();
   }
 
@@ -315,6 +395,7 @@
       const len = Math.hypot(ix, iy);
       ix /= len;
       iy /= len;
+      player.angle = Math.atan2(iy, ix);
     }
 
     const sneaking = Boolean(keys["ShiftLeft"] || keys["ShiftRight"]);
@@ -467,6 +548,19 @@
       return p.life > 0;
     });
 
+    // Update dust motes
+    for (const m of dustMotes) {
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      if (m.y < 0) m.y = H;
+      if (m.x < 0) m.x = W;
+      if (m.x > W) m.x = 0;
+    }
+
+    // Danger pulse when any watcher is chasing
+    const chasing = watchers.some((w) => w.mode === "chase");
+    dangerPulse = chasing ? Math.min(1, dangerPulse + dt * 3) : Math.max(0, dangerPulse - dt * 2);
+
     updateHUD(collectedCount);
   }
 
@@ -477,56 +571,68 @@
   }
 
   function render() {
-    ctx.fillStyle = "#080c14";
+    // 1. Textured floor
+    ctx.fillStyle = floorPattern || "#080c14";
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle floor grid
-    ctx.strokeStyle = "rgba(37, 48, 71, 0.22)";
-    ctx.lineWidth = 1;
-    for (let x = 40; x < W; x += 40) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, H);
-      ctx.stroke();
-    }
-    for (let y = 40; y < H; y += 40) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(W, y);
-      ctx.stroke();
-    }
-
-    // Shadow alcoves
+    // 2. Shadow alcoves
     for (const s of SHADOWS) {
-      ctx.fillStyle = "rgba(3, 5, 10, 0.72)";
+      const grad = ctx.createRadialGradient(
+        s.x + s.w / 2,
+        s.y + s.h / 2,
+        8,
+        s.x + s.w / 2,
+        s.y + s.h / 2,
+        Math.max(s.w, s.h) * 0.75
+      );
+      grad.addColorStop(0, "rgba(2, 3, 6, 0.92)");
+      grad.addColorStop(1, "rgba(2, 3, 6, 0.45)");
+      ctx.fillStyle = grad;
       ctx.fillRect(s.x, s.y, s.w, s.h);
-      ctx.strokeStyle = "rgba(94, 234, 212, 0.14)";
+      ctx.strokeStyle = "rgba(94, 234, 212, 0.08)";
       ctx.strokeRect(s.x, s.y, s.w, s.h);
     }
 
-    // Creaking floorboards
+    // 3. Creaking wooden floorboards
     for (const c of CREAKS) {
-      ctx.fillStyle = "rgba(245, 158, 11, 0.1)";
+      ctx.fillStyle = "#211611";
       ctx.fillRect(c.x, c.y, c.w, c.h);
+      ctx.strokeStyle = "#120b08";
+      ctx.lineWidth = 1;
+      for (let py = c.y + 10; py < c.y + c.h; py += 12) {
+        ctx.beginPath();
+        ctx.moveTo(c.x, py);
+        ctx.lineTo(c.x + c.w, py);
+        ctx.stroke();
+      }
       ctx.strokeStyle = "rgba(245, 158, 11, 0.35)";
       ctx.setLineDash([4, 4]);
       ctx.strokeRect(c.x, c.y, c.w, c.h);
       ctx.setLineDash([]);
     }
 
-    // Exit Gate
+    // 4. Heavy Iron/Wood Exit Door
     const allCollected = shards.every((s) => s.collected);
-    ctx.fillStyle = allCollected ? "rgba(94, 234, 212, 0.25)" : "rgba(100, 116, 139, 0.15)";
+    ctx.save();
+    ctx.fillStyle = allCollected ? "#102a27" : "#1c1917";
     ctx.fillRect(EXIT_GATE.x, EXIT_GATE.y, EXIT_GATE.w, EXIT_GATE.h);
-    ctx.strokeStyle = allCollected ? "#5eead4" : "#475569";
+    // Door planks & iron bars
+    ctx.strokeStyle = allCollected ? "#5eead4" : "#44403c";
     ctx.lineWidth = 2;
     ctx.strokeRect(EXIT_GATE.x, EXIT_GATE.y, EXIT_GATE.w, EXIT_GATE.h);
-    ctx.fillStyle = allCollected ? "#5eead4" : "#64748b";
+    for (let by = EXIT_GATE.y + 14; by < EXIT_GATE.y + EXIT_GATE.h; by += 18) {
+      ctx.beginPath();
+      ctx.moveTo(EXIT_GATE.x + 4, by);
+      ctx.lineTo(EXIT_GATE.x + EXIT_GATE.w - 4, by);
+      ctx.stroke();
+    }
+    ctx.fillStyle = allCollected ? "#5eead4" : "#a8a29e";
     ctx.font = "bold 10px Segoe UI, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("EXIT", EXIT_GATE.x + EXIT_GATE.w / 2, EXIT_GATE.y + EXIT_GATE.h / 2 + 4);
+    ctx.fillText(allCollected ? "OPEN" : "LOCKED", EXIT_GATE.x + EXIT_GATE.w / 2, EXIT_GATE.y + EXIT_GATE.h / 2 + 4);
+    ctx.restore();
 
-    // Sound Ripples
+    // 5. Sound Ripples
     for (const rp of ripples) {
       const alpha = 1 - rp.r / rp.maxR;
       ctx.beginPath();
@@ -536,7 +642,7 @@
       ctx.stroke();
     }
 
-    // Shards
+    // 6. Resonance Shards
     for (const s of shards) {
       if (s.collected) continue;
       const glow = 4 + Math.sin(s.pulse) * 2;
@@ -545,12 +651,12 @@
       ctx.rotate(Math.PI / 4);
       ctx.fillStyle = "#5eead4";
       ctx.shadowColor = "#5eead4";
-      ctx.shadowBlur = 10 + glow;
+      ctx.shadowBlur = 12 + glow;
       ctx.fillRect(-6, -6, 12, 12);
       ctx.restore();
     }
 
-    // Watchers + Sight Cones
+    // 7. Watchers + Sight Cones
     for (const w of watchers) {
       ctx.save();
       ctx.beginPath();
@@ -559,31 +665,43 @@
       ctx.closePath();
       ctx.fillStyle =
         w.mode === "chase"
-          ? "rgba(244, 63, 94, 0.22)"
+          ? "rgba(244, 63, 94, 0.26)"
           : w.mode === "investigate"
-          ? "rgba(245, 158, 11, 0.18)"
+          ? "rgba(245, 158, 11, 0.2)"
           : "rgba(148, 163, 184, 0.1)";
       ctx.fill();
 
       ctx.beginPath();
       ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2);
-      ctx.fillStyle = w.mode === "chase" ? "#f43f5e" : w.mode === "investigate" ? "#f59e0b" : "#94a3b8";
+      ctx.fillStyle = w.mode === "chase" ? "#e11d48" : w.mode === "investigate" ? "#d97706" : "#64748b";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#090d16";
+      ctx.stroke();
+
+      // Glowing eyes
+      const ex = Math.cos(w.angle) * 5;
+      const ey = Math.sin(w.angle) * 5;
+      ctx.fillStyle = w.mode === "chase" ? "#fff1f2" : "#fde68a";
+      ctx.beginPath();
+      ctx.arc(w.x + ex - ey * 0.4, w.y + ey + ex * 0.4, 2, 0, Math.PI * 2);
+      ctx.arc(w.x + ex + ey * 0.4, w.y + ey - ex * 0.4, 2, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // Player
+    // 8. Player
     ctx.save();
     ctx.beginPath();
     ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
-    ctx.fillStyle = player.inShadow ? "rgba(94, 234, 212, 0.55)" : "#e2e8f0";
+    ctx.fillStyle = player.inShadow ? "rgba(94, 234, 212, 0.5)" : "#e2e8f0";
     ctx.fill();
     ctx.lineWidth = 2;
     ctx.strokeStyle = "#5eead4";
     ctx.stroke();
     ctx.restore();
 
-    // Particles
+    // 9. Particles
     for (const p of particles) {
       ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
       ctx.fillStyle = p.color;
@@ -591,14 +709,93 @@
     }
     ctx.globalAlpha = 1;
 
-    // Walls
-    ctx.fillStyle = "#161e2e";
+    // 10. Textured Stone Walls with drop shadow
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.75)";
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = wallPattern || "#161e2e";
     ctx.strokeStyle = "#2b3954";
     ctx.lineWidth = 1.5;
     for (const wall of WALLS) {
       ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
       ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
     }
+    ctx.restore();
+
+    // 11. Atmospheric Darkness & Dynamic Lighting Layer
+    lightCtx.globalCompositeOperation = "source-over";
+    lightCtx.fillStyle = "rgba(3, 5, 10, 0.84)";
+    lightCtx.fillRect(0, 0, W, H);
+
+    lightCtx.globalCompositeOperation = "destination-out";
+
+    // Player ambient halo
+    const pHalo = lightCtx.createRadialGradient(player.x, player.y, 12, player.x, player.y, 115);
+    pHalo.addColorStop(0, "rgba(0, 0, 0, 0.95)");
+    pHalo.addColorStop(1, "rgba(0, 0, 0, 0)");
+    lightCtx.fillStyle = pHalo;
+    lightCtx.beginPath();
+    lightCtx.arc(player.x, player.y, 115, 0, Math.PI * 2);
+    lightCtx.fill();
+
+    // Player flashlight cone
+    const coneLen = 250;
+    const coneGrad = lightCtx.createRadialGradient(player.x, player.y, 10, player.x, player.y, coneLen);
+    coneGrad.addColorStop(0, "rgba(0, 0, 0, 0.95)");
+    coneGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    lightCtx.fillStyle = coneGrad;
+    lightCtx.beginPath();
+    lightCtx.moveTo(player.x, player.y);
+    lightCtx.arc(player.x, player.y, coneLen, player.angle - 0.42, player.angle + 0.42);
+    lightCtx.closePath();
+    lightCtx.fill();
+
+    // Flickering wall sconces
+    for (const sc of sconces) {
+      const flicker = 0.82 + Math.sin(elapsedTime * 7 + sc.phase) * 0.12 + Math.sin(elapsedTime * 19 + sc.phase) * 0.06;
+      const r = 95 * flicker;
+      const sGrad = lightCtx.createRadialGradient(sc.x, sc.y, 4, sc.x, sc.y, r);
+      sGrad.addColorStop(0, "rgba(0, 0, 0, 0.85)");
+      sGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      lightCtx.fillStyle = sGrad;
+      lightCtx.beginPath();
+      lightCtx.arc(sc.x, sc.y, r, 0, Math.PI * 2);
+      lightCtx.fill();
+    }
+
+    ctx.drawImage(lightCanvas, 0, 0);
+
+    // Warm sconce tint
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (const sc of sconces) {
+      const flicker = 0.85 + Math.sin(elapsedTime * 7 + sc.phase) * 0.15;
+      const tGrad = ctx.createRadialGradient(sc.x, sc.y, 2, sc.x, sc.y, 85 * flicker);
+      tGrad.addColorStop(0, sc.color);
+      tGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = tGrad;
+      ctx.beginPath();
+      ctx.arc(sc.x, sc.y, 85 * flicker, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 12. Floating Dust Motes
+    ctx.fillStyle = "#cbd5e1";
+    for (const m of dustMotes) {
+      ctx.globalAlpha = m.alpha;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 13. Horror Vignette & Danger Pulse
+    const vig = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.65);
+    vig.addColorStop(0, "rgba(0, 0, 0, 0)");
+    vig.addColorStop(1, `rgba(${Math.round(110 * dangerPulse)}, 0, 0, ${(0.55 + dangerPulse * 0.25).toFixed(2)})`);
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
   }
 
   function loop(now) {
