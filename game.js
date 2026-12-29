@@ -560,6 +560,8 @@
   let creakCooldown = 0;
   let whisperTimer = 0;
   let dangerPulse = 0;
+  let shakeTimer = 0;
+  let shakeIntensity = 0;
   let whisperFeedback = { angle: 0, intensity: 0, alpha: 0, direction: "forward" };
 
   // --- Offscreen Procedural Textures & Lighting ---
@@ -653,7 +655,8 @@
       stamina: 100,
       dashTimer: 0,
       dashCooldown: 0,
-      inShadow: false
+      inShadow: false,
+      shadowAlpha: 1
     };
 
     shards = cfg.shards.map((p) => ({ x: p.x, y: p.y, r: 9, collected: false, pulse: Math.random() * 6 }));
@@ -834,6 +837,10 @@
   function update(dt) {
     elapsedTime += dt;
     if (creakCooldown > 0) creakCooldown -= dt;
+
+    if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+    const targetShadowAlpha = player.inShadow ? 0.45 : 1.0;
+    player.shadowAlpha += (targetShadowAlpha - player.shadowAlpha) * Math.min(1, dt * 10);
 
     // Countdown timer (when active on level)
     if (timeRemaining !== null) {
@@ -1079,6 +1086,8 @@
         player.health = Math.max(0, player.health - dmg);
         player.invulnTimer = 1.25;
         sfx.caught();
+        shakeTimer = 0.28;
+        shakeIntensity = 7;
         spawnParticles(player.x, player.y, "#f43f5e", 14);
 
         // Knockback away from watcher
@@ -1207,6 +1216,13 @@
   }
 
   function render() {
+    ctx.save();
+    if (shakeTimer > 0) {
+      const sx = (Math.random() - 0.5) * 2 * shakeIntensity * (shakeTimer / 0.28);
+      const sy = (Math.random() - 0.5) * 2 * shakeIntensity * (shakeTimer / 0.28);
+      ctx.translate(sx, sy);
+    }
+
     // 1. Textured floor
     ctx.fillStyle = floorPattern || "#080c14";
     ctx.fillRect(0, 0, W, H);
@@ -1359,10 +1375,10 @@
     ctx.arc(-stride, 9, 4.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Body / head
+    // Body / head with smooth shadow transition
     ctx.beginPath();
     ctx.arc(0, 0, player.r - 1 + bob * 0.4, 0, Math.PI * 2);
-    ctx.fillStyle = flashDamage ? "#fda4af" : player.inShadow ? "rgba(94, 234, 212, 0.5)" : "#e2e8f0";
+    ctx.fillStyle = flashDamage ? "#fda4af" : `rgba(226, 232, 240, ${player.shadowAlpha.toFixed(2)})`;
     ctx.fill();
     ctx.lineWidth = 2;
     ctx.strokeStyle = flashDamage ? "#f43f5e" : "#5eead4";
@@ -1476,7 +1492,7 @@
     }
     ctx.restore();
 
-    // 12. Floating Dust Motes
+    // 12. Floating Dust Motes & Drifting Fog
     ctx.fillStyle = "#cbd5e1";
     for (const m of dustMotes) {
       ctx.globalAlpha = m.alpha;
@@ -1485,6 +1501,14 @@
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+
+    const fogX = (elapsedTime * 18) % W;
+    const fogGrad = ctx.createLinearGradient(fogX - W, 0, fogX, H);
+    fogGrad.addColorStop(0, "rgba(15, 23, 42, 0.04)");
+    fogGrad.addColorStop(0.5, "rgba(30, 41, 59, 0.12)");
+    fogGrad.addColorStop(1, "rgba(15, 23, 42, 0.04)");
+    ctx.fillStyle = fogGrad;
+    ctx.fillRect(0, 0, W, H);
 
     // 12b. Directional Whisper Visual Feedback Arc around player
     if (whisperFeedback.alpha > 0.02) {
@@ -1525,6 +1549,7 @@
       );
       ctx.restore();
     }
+    ctx.restore();
   }
 
   function loop(now) {
