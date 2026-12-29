@@ -235,6 +235,7 @@
   let creakCooldown = 0;
   let whisperTimer = 0;
   let dangerPulse = 0;
+  let whisperFeedback = { angle: 0, intensity: 0, alpha: 0, direction: "forward" };
 
   // --- Offscreen Procedural Textures & Lighting ---
   const lightCanvas = document.createElement("canvas");
@@ -357,6 +358,7 @@
     creakCooldown = 0;
     whisperTimer = 1.2;
     dangerPulse = 0;
+    whisperFeedback = { angle: 0, intensity: 0, alpha: 0, direction: "forward" };
     updateHUD();
   }
 
@@ -655,8 +657,12 @@
     const chasing = watchers.some((w) => w.mode === "chase");
     dangerPulse = chasing ? Math.min(1, dangerPulse + dt * 3) : Math.max(0, dangerPulse - dt * 2);
 
-    // Directional Whisper Audio Clues toward the correct route (nearest shard or exit)
-    whisperTimer -= dt;
+    // Directional Whisper Audio Clues & Visual Feedback (coupled to movement)
+    if (whisperFeedback.alpha > 0) {
+      whisperFeedback.alpha = Math.max(0, whisperFeedback.alpha - dt * 1.1);
+    }
+    const moveFactor = player.moveState === "sneaking" ? 1.25 : player.moveState === "walking" ? 1.0 : 0.7;
+    whisperTimer -= dt * moveFactor;
     if (whisperTimer <= 0) {
       let target = null;
       let minDist = Infinity;
@@ -681,10 +687,17 @@
 
       const pan = Math.sin(relAngle);
       const directionType = Math.abs(relAngle) < 0.45 ? "forward" : relAngle < 0 ? "left" : "right";
-      const intensity = Math.max(0.15, Math.min(1, 1 - minDist / 650));
+      const baseIntensity = Math.max(0.15, Math.min(1, 1 - minDist / 650));
+      const intensity = Math.min(1, baseIntensity * (player.moveState === "sneaking" ? 1.15 : 1));
 
       sfx.whisper(pan, intensity, directionType);
-      whisperTimer = 2.4 - intensity * 1.1;
+      whisperFeedback = {
+        angle: angleToTarget,
+        intensity,
+        alpha: 0.45 + intensity * 0.55,
+        direction: directionType
+      };
+      whisperTimer = 2.2 - intensity * 1.05;
     }
 
     updateHUD(collectedCount);
@@ -935,6 +948,22 @@
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+
+    // 12b. Directional Whisper Visual Feedback Arc around player
+    if (whisperFeedback.alpha > 0.02) {
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      const radius = 24 + (1 - whisperFeedback.alpha) * 14;
+      const spread = 0.35 + whisperFeedback.intensity * 0.35;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, whisperFeedback.angle - spread, whisperFeedback.angle + spread);
+      ctx.strokeStyle = `rgba(94, 234, 212, ${(whisperFeedback.alpha * 0.85).toFixed(2)})`;
+      ctx.lineWidth = 2 + whisperFeedback.intensity * 2.5;
+      ctx.shadowColor = "#5eead4";
+      ctx.shadowBlur = 10 * whisperFeedback.intensity;
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // 13. Horror Vignette & Danger Pulse
     const vig = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.65);
