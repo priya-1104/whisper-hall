@@ -405,6 +405,77 @@
         { x: 450, y: 295, phase: 1.6, color: "rgba(220, 80, 90, 0.22)" },
         { x: 770, y: 295, phase: 3.1, color: "rgba(94, 234, 212, 0.25)" }
       ]
+    },
+    5: {
+      name: "ABYSSAL CORE",
+      playerStart: { x: 60, y: 300 },
+      walls: [
+        { x: 0, y: 0, w: W, h: 20 },
+        { x: 0, y: H - 20, w: W, h: 20 },
+        { x: 0, y: 0, w: 20, h: H },
+        { x: W - 20, y: 0, w: 20, h: H },
+        { x: 140, y: 20, w: 22, h: 185 },
+        { x: 140, y: 395, w: 22, h: 185 },
+        { x: 290, y: 110, w: 22, h: 160 },
+        { x: 290, y: 330, w: 22, h: 160 },
+        { x: 440, y: 20, w: 22, h: 200 },
+        { x: 440, y: 380, w: 22, h: 200 },
+        { x: 600, y: 110, w: 22, h: 165 },
+        { x: 600, y: 325, w: 22, h: 165 },
+        { x: 760, y: 20, w: 22, h: 210 },
+        { x: 760, y: 370, w: 22, h: 210 }
+      ],
+      creaks: [
+        { x: 195, y: 245, w: 75, h: 80 },
+        { x: 495, y: 245, w: 80, h: 80 },
+        { x: 655, y: 140, w: 80, h: 75 }
+      ],
+      shadows: [
+        { x: 45, y: 45, w: 75, h: 75 },
+        { x: 345, y: 255, w: 75, h: 80 },
+        { x: 655, y: 455, w: 80, h: 85 }
+      ],
+      exit: { x: 895, y: 265, w: 45, h: 70 },
+      shards: [
+        { x: 215, y: 75 },
+        { x: 365, y: 515 },
+        { x: 520, y: 80 },
+        { x: 680, y: 515 },
+        { x: 835, y: 95 }
+      ],
+      watchers: [
+        { waypoints: [{ x: 215, y: 130 }, { x: 215, y: 495 }], speed: 102 },
+        { waypoints: [{ x: 365, y: 85 }, { x: 365, y: 455 }], speed: 105 },
+        { waypoints: [{ x: 520, y: 130 }, { x: 520, y: 495 }], speed: 108 },
+        { waypoints: [{ x: 680, y: 110 }, { x: 680, y: 470 }], speed: 110 },
+        { waypoints: [{ x: 835, y: 150 }, { x: 835, y: 495 }], speed: 112 }
+      ],
+      movingBlocks: [
+        { x: 335, y: 185, w: 50, h: 22, axis: "x", range: 70, speed: 3.3, phase: 0 },
+        { x: 650, y: 265, w: 22, h: 52, axis: "y", range: 80, speed: 3.4, phase: 1.4 }
+      ],
+      shadowEnemies: [
+        { x: 215, y: 300, r: 13, vx: 78, vy: 0, minX: 175, maxX: 270, minY: 300, maxY: 300 },
+        { x: 520, y: 300, r: 13, vx: 0, vy: 82, minX: 520, maxX: 520, minY: 185, maxY: 415 },
+        { x: 680, y: 300, r: 13, vx: 80, vy: 0, minX: 635, maxX: 740, minY: 300, maxY: 300 }
+      ],
+      voidFloors: [
+        { x: 195, y: 410, w: 65, h: 55, period: 3.6, phase: 0 },
+        { x: 495, y: 140, w: 65, h: 55, period: 3.6, phase: 1.8 },
+        { x: 655, y: 370, w: 65, h: 55, period: 3.5, phase: 0.9 }
+      ],
+      decoys: [
+        { x: 215, y: 520 },
+        { x: 365, y: 65 },
+        { x: 520, y: 520 },
+        { x: 680, y: 65 }
+      ],
+      timeLimit: 115,
+      sconces: [
+        { x: 140, y: 295, phase: 0.3, color: "rgba(255, 165, 85, 0.25)" },
+        { x: 440, y: 295, phase: 1.6, color: "rgba(220, 80, 90, 0.22)" },
+        { x: 760, y: 295, phase: 3.1, color: "rgba(94, 234, 212, 0.25)" }
+      ]
     }
   };
 
@@ -825,14 +896,14 @@
 
     // Check exit
     if (collectedCount === totalShards && pointInRect(player.x, player.y, EXIT_GATE)) {
-      if (levelIndex < 4) {
+      if (levelIndex < 5) {
         sfx.win();
         resetGame(levelIndex + 1);
         return;
       }
       state = "victory";
       sfx.win();
-      victoryStatsEl.textContent = `Escaped the Final Sanctum in ${elapsedTime.toFixed(1)}s with all ${totalShards} Resonance Shards.`;
+      victoryStatsEl.textContent = `Escaped the Abyssal Core in ${elapsedTime.toFixed(1)}s with all ${totalShards} Resonance Shards.`;
       showOverlay(victoryScreen);
       return;
     }
@@ -844,8 +915,9 @@
       let angleDiff = Math.abs(angleToPlayer - w.angle);
       if (angleDiff > Math.PI) angleDiff = Math.PI * 2 - angleDiff;
 
-      const sightRange = player.inShadow ? 65 : 155;
-      const seesPlayer = distToPlayer < sightRange && angleDiff < 0.55;
+      const sightRange = player.inShadow ? 60 + levelIndex * 5 : 135 + levelIndex * 14;
+      const coneHalf = 0.5 + levelIndex * 0.03;
+      const seesPlayer = distToPlayer < sightRange && angleDiff < coneHalf;
 
       if (seesPlayer) {
         if (w.mode !== "chase") sfx.alert();
@@ -884,9 +956,10 @@
 
       resolveWalls(w);
 
-      // Watcher contact damage with invulnerability frames
+      // Watcher contact damage with invulnerability frames & knockback
       if (player.invulnTimer <= 0 && Math.hypot(player.x - w.x, player.y - w.y) < player.r + w.r - 2) {
-        player.health = Math.max(0, player.health - 35);
+        const dmg = 25 + levelIndex * 5;
+        player.health = Math.max(0, player.health - dmg);
         player.invulnTimer = 1.25;
         sfx.caught();
         spawnParticles(player.x, player.y, "#f43f5e", 14);
