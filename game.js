@@ -312,8 +312,13 @@
         { waypoints: [{ x: 845, y: 140 }, { x: 845, y: 490 }], speed: 95 }
       ],
       movingBlocks: [
-        { x: 360, y: 195, w: 50, h: 22, axis: "x", range: 70, speed: 2.1, phase: 0 },
-        { x: 675, y: 260, w: 22, h: 50, axis: "y", range: 75, speed: 2.2, phase: 1.5 }
+        { x: 360, y: 195, w: 50, h: 22, axis: "x", range: 70, speed: 2.7, phase: 0 },
+        { x: 675, y: 260, w: 22, h: 50, axis: "y", range: 75, speed: 2.9, phase: 1.5 }
+      ],
+      voidFloors: [
+        { x: 205, y: 390, w: 65, h: 55, period: 4.5, phase: 0 },
+        { x: 525, y: 190, w: 65, h: 55, period: 4.5, phase: 2.2 },
+        { x: 685, y: 360, w: 65, h: 55, period: 4.0, phase: 1.1 }
       ],
       shadowEnemies: [
         { x: 400, y: 310, r: 13, vx: 68, vy: 0, minX: 345, maxX: 460, minY: 310, maxY: 310 },
@@ -342,7 +347,7 @@
   // --- Game State ---
   let state = "title"; // title | playing | paused | gameover | victory
   let keys = {};
-  let player, shards, watchers, movingBlocks, shadowEnemies, ripples, particles, dustMotes, sconces;
+  let player, shards, watchers, movingBlocks, shadowEnemies, voidFloors, ripples, particles, dustMotes, sconces;
   let noiseLevel = 0;
   let elapsedTime = 0;
   let timeRemaining = null;
@@ -427,6 +432,8 @@
     player = {
       x: cfg.playerStart.x,
       y: cfg.playerStart.y,
+      safeX: cfg.playerStart.x,
+      safeY: cfg.playerStart.y,
       r: 12,
       vx: 0,
       vy: 0,
@@ -476,6 +483,7 @@
       baseY: b.y
     }));
     shadowEnemies = (cfg.shadowEnemies || []).map((e) => ({ ...e }));
+    voidFloors = (cfg.voidFloors || []).map((v) => ({ ...v, open: false, warning: false }));
     timeRemaining = cfg.timeLimit;
     noiseLevel = 0;
     elapsedTime = 0;
@@ -585,6 +593,37 @@
       const offset = Math.sin(elapsedTime * b.speed + b.phase) * b.range;
       if (b.axis === "x") b.x = b.baseX + offset;
       else b.y = b.baseY + offset;
+    }
+
+    // Update disappearing floor sections
+    let onVoid = false;
+    for (const v of voidFloors) {
+      const cycle = ((elapsedTime + v.phase) % v.period) / v.period;
+      v.warning = cycle >= 0.45 && cycle < 0.65;
+      v.open = cycle >= 0.65;
+      if (v.open && pointInRect(player.x, player.y, v)) {
+        onVoid = true;
+        if (player.invulnTimer <= 0) {
+          player.health = Math.max(0, player.health - 25);
+          player.invulnTimer = 1.1;
+          player.x = player.safeX;
+          player.y = player.safeY;
+          player.vx = 0;
+          player.vy = 0;
+          sfx.caught();
+          spawnParticles(player.x, player.y, "#f43f5e", 12);
+          if (player.health <= 0) {
+            state = "gameover";
+            gameoverReasonEl.textContent = "You fell into a vanished floor section.";
+            showOverlay(gameoverScreen);
+            return;
+          }
+        }
+      }
+    }
+    if (!onVoid) {
+      player.safeX = player.x;
+      player.safeY = player.y;
     }
 
     // Update shadow enemies
@@ -861,7 +900,8 @@
       const intensity = Math.min(1, baseIntensity * (player.moveState === "sneaking" ? 1.15 : 1));
 
       const decoys = LEVELS[levelIndex].decoys || [];
-      const useDecoy = decoys.length > 0 && Math.random() < 0.32;
+      const decoyChance = levelIndex >= 3 ? 0.42 : 0.32;
+      const useDecoy = decoys.length > 0 && Math.random() < decoyChance;
       if (useDecoy) {
         const decoy = decoys[Math.floor(Math.random() * decoys.length)];
         const dAngle = Math.atan2(decoy.y - player.y, decoy.x - player.x);
@@ -935,6 +975,24 @@
       ctx.setLineDash([4, 4]);
       ctx.strokeRect(c.x, c.y, c.w, c.h);
       ctx.setLineDash([]);
+    }
+
+    // 3b. Disappearing floor sections
+    for (const v of voidFloors) {
+      if (v.open) {
+        ctx.fillStyle = "#020306";
+        ctx.fillRect(v.x, v.y, v.w, v.h);
+        ctx.strokeStyle = "rgba(244, 63, 94, 0.55)";
+        ctx.strokeRect(v.x, v.y, v.w, v.h);
+      } else if (v.warning) {
+        ctx.fillStyle = "rgba(245, 158, 11, 0.22)";
+        ctx.fillRect(v.x, v.y, v.w, v.h);
+        ctx.strokeStyle = "#f59e0b";
+        ctx.strokeRect(v.x, v.y, v.w, v.h);
+      } else {
+        ctx.fillStyle = "rgba(30, 41, 59, 0.35)";
+        ctx.fillRect(v.x, v.y, v.w, v.h);
+      }
     }
 
     // 4. Heavy Iron/Wood Exit Door
@@ -1092,7 +1150,7 @@
 
     // 11. Atmospheric Darkness & Dynamic Lighting Layer
     lightCtx.globalCompositeOperation = "source-over";
-    lightCtx.fillStyle = "rgba(3, 5, 10, 0.84)";
+    lightCtx.fillStyle = levelIndex >= 3 ? "rgba(2, 3, 7, 0.91)" : "rgba(3, 5, 10, 0.84)";
     lightCtx.fillRect(0, 0, W, H);
 
     lightCtx.globalCompositeOperation = "destination-out";
@@ -1107,7 +1165,7 @@
     lightCtx.fill();
 
     // Player flashlight cone
-    const coneLen = 250;
+    const coneLen = levelIndex >= 3 ? 195 : 250;
     const coneGrad = lightCtx.createRadialGradient(player.x, player.y, 10, player.x, player.y, coneLen);
     coneGrad.addColorStop(0, "rgba(0, 0, 0, 0.95)");
     coneGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
