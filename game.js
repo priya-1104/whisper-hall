@@ -23,7 +23,10 @@
   const gameoverScreen = document.getElementById("gameover-screen");
   const victoryScreen = document.getElementById("victory-screen");
   const gameoverReasonEl = document.getElementById("gameover-reason");
+  const gameoverStatsEl = document.getElementById("gameover-stats");
+  const victoryTitleEl = document.getElementById("victory-title");
   const victoryStatsEl = document.getElementById("victory-stats");
+  const nextLevelBtn = document.getElementById("next-level-btn");
   const levelSelectEl = document.getElementById("level-select");
 
   const W = canvas.width;
@@ -696,6 +699,31 @@
     updateHUD();
   }
 
+  function triggerDefeat(reason) {
+    state = "gameover";
+    sfx.caught();
+    gameoverReasonEl.textContent = reason;
+    gameoverStatsEl.textContent = `Level ${levelIndex} • Final Score: ${score} • Time: ${elapsedTime.toFixed(1)}s`;
+    showOverlay(gameoverScreen);
+  }
+
+  function triggerVictory() {
+    state = "victory";
+    sfx.win();
+    if (levelIndex < 5) {
+      saveProgress(levelIndex + 1);
+      selectedLevel = levelIndex + 1;
+      renderLevelSelect();
+      victoryTitleEl.textContent = `LEVEL ${levelIndex} CLEARED`;
+      nextLevelBtn.style.display = "inline-block";
+    } else {
+      victoryTitleEl.textContent = "ESCAPED G0226";
+      nextLevelBtn.style.display = "none";
+    }
+    victoryStatsEl.textContent = `Final Score: ${score} • Completion Time: ${elapsedTime.toFixed(1)}s`;
+    showOverlay(victoryScreen);
+  }
+
   function showOverlay(target) {
     [titleScreen, pauseScreen, gameoverScreen, victoryScreen].forEach((el) => {
       el.classList.toggle("active", el === target);
@@ -993,18 +1021,7 @@
     if (collectedCount === totalShards && pointInRect(player.x, player.y, EXIT_GATE)) {
       sfx.doorOpen();
       score += 250 * levelIndex + (timeRemaining ? Math.round(timeRemaining * 5) : 0);
-      if (levelIndex < 5) {
-        saveProgress(levelIndex + 1);
-        selectedLevel = levelIndex + 1;
-        renderLevelSelect();
-        sfx.win();
-        resetGame(levelIndex + 1);
-        return;
-      }
-      state = "victory";
-      sfx.win();
-      victoryStatsEl.textContent = `Escaped the Abyssal Core in ${elapsedTime.toFixed(1)}s with all ${totalShards} Resonance Shards.`;
-      showOverlay(victoryScreen);
+      triggerVictory();
       return;
     }
 
@@ -1540,8 +1557,24 @@
   document.getElementById("start-btn").addEventListener("click", startGame);
   document.getElementById("resume-btn").addEventListener("click", togglePause);
   document.getElementById("restart-pause-btn").addEventListener("click", startGame);
-  document.getElementById("retry-btn").addEventListener("click", startGame);
-  document.getElementById("play-again-btn").addEventListener("click", startGame);
+  document.getElementById("retry-btn").addEventListener("click", () => {
+    sfx.init();
+    resetGame(levelIndex);
+    state = "playing";
+    showOverlay(null);
+  });
+  nextLevelBtn.addEventListener("click", () => {
+    sfx.init();
+    resetGame(Math.min(5, levelIndex + 1));
+    state = "playing";
+    showOverlay(null);
+  });
+  document.getElementById("play-again-btn").addEventListener("click", () => {
+    sfx.init();
+    resetGame(levelIndex);
+    state = "playing";
+    showOverlay(null);
+  });
   pauseBtn.addEventListener("click", togglePause);
   muteBtn.addEventListener("click", () => sfx.toggleMute());
   volumeSliderEl.addEventListener("input", (e) => {

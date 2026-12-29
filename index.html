@@ -101,7 +101,8 @@
           <p class="eyebrow">SIGNAL LOST</p>
           <h2>HEARD IN THE DARK</h2>
           <p id="gameover-reason" class="subtitle">A Watcher tracked your echo.</p>
-          <button id="retry-btn" class="primary-btn" type="button">TRY AGAIN</button>
+          <p id="gameover-stats" class="subtitle"></p>
+          <button id="retry-btn" class="primary-btn" type="button">RESTART LEVEL</button>
         </div>
       </section>
 
@@ -109,9 +110,12 @@
       <section id="victory-screen" class="overlay">
         <div class="panel success">
           <p class="eyebrow">EXTRACTION COMPLETE</p>
-          <h2>ESCAPED G0226</h2>
+          <h2 id="victory-title">ESCAPED G0226</h2>
           <p id="victory-stats" class="subtitle">You slipped through Whisper Hall undetected.</p>
-          <button id="play-again-btn" class="primary-btn" type="button">PLAY AGAIN</button>
+          <div class="btn-row">
+            <button id="next-level-btn" class="primary-btn" type="button">NEXT LEVEL</button>
+            <button id="play-again-btn" class="secondary-btn" type="button">RESTART</button>
+          </div>
         </div>
       </section>
     </main>
