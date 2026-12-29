@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G0226 // Whisper Hall</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <header id="hud" class="hidden">
+      <div class="hud-group">
+        <span class="hud-label">SECTOR</span>
+        <span class="hud-value">G0226</span>
+      </div>
+      <div class="hud-group">
+        <span class="hud-label">SHARDS</span>
+        <span id="shard-count" class="hud-value">0 / 5</span>
+      </div>
+      <div class="hud-group meter-group">
+        <span class="hud-label">NOISE</span>
+        <div class="meter-track">
+          <div id="noise-bar" class="meter-fill"></div>
+        </div>
+      </div>
+      <div class="hud-group meter-group">
+        <span class="hud-label">STAMINA</span>
+        <div class="meter-track">
+          <div id="stamina-bar" class="meter-fill stamina"></div>
+        </div>
+      </div>
+      <div class="hud-actions">
+        <button id="mute-btn" type="button" title="Toggle Audio (M)">🔊</button>
+        <button id="pause-btn" type="button" title="Pause (P)">⏸</button>
+      </div>
+    </header>
+
+    <main id="canvas-wrap">
+      <canvas id="game-canvas" width="960" height="600"></canvas>
+
+      <!-- Title Overlay -->
+      <section id="title-screen" class="overlay active">
+        <div class="panel">
+          <p class="eyebrow">ARCHIVE // G0226</p>
+          <h1>WHISPER HALL</h1>
+          <p class="subtitle">
+            Collect all <strong>5 Resonance Shards</strong> and reach the
+            <strong>Exit Gate</strong>. Every step echoes—keep your noise low
+            or the Hall Watchers will hear you.
+          </p>
+          <div class="controls-grid">
+            <div><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</div>
+            <div><kbd>Shift</kbd> Sneak (Silent)</div>
+            <div><kbd>Space</kbd> Dash (Loud)</div>
+            <div><kbd>P</kbd> Pause &nbsp; <kbd>M</kbd> Mute</div>
+          </div>
+          <button id="start-btn" class="primary-btn" type="button">ENTER THE HALL</button>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="pause-screen" class="overlay">
+        <div class="panel">
+          <h2>PAUSED</h2>
+          <p class="subtitle">The hall holds its breath.</p>
+          <div class="btn-row">
+            <button id="resume-btn" class="primary-btn" type="button">RESUME</button>
+            <button id="restart-pause-btn" class="secondary-btn" type="button">RESTART</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="gameover-screen" class="overlay">
+        <div class="panel danger">
+          <p class="eyebrow">SIGNAL LOST</p>
+          <h2>HEARD IN THE DARK</h2>
+          <p id="gameover-reason" class="subtitle">A Watcher tracked your echo.</p>
+          <button id="retry-btn" class="primary-btn" type="button">TRY AGAIN</button>
+        </div>
+      </section>
+
+      <!-- Victory Overlay -->
+      <section id="victory-screen" class="overlay">
+        <div class="panel success">
+          <p class="eyebrow">EXTRACTION COMPLETE</p>
+          <h2>ESCAPED G0226</h2>
+          <p id="victory-stats" class="subtitle">You slipped through Whisper Hall undetected.</p>
+          <button id="play-again-btn" class="primary-btn" type="button">PLAY AGAIN</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
