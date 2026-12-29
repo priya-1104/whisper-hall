@@ -5,6 +5,7 @@
   const ctx = canvas.getContext("2d");
 
   const hud = document.getElementById("hud");
+  const timeLeftEl = document.getElementById("time-left");
   const shardCountEl = document.getElementById("shard-count");
   const moveStateEl = document.getElementById("move-state");
   const healthBarEl = document.getElementById("health-bar");
@@ -164,6 +165,9 @@
       exit: { x: 880, y: 265, w: 45, h: 70 },
       shards: [{ x: 460, y: 500 }],
       watchers: [],
+      movingBlocks: [],
+      shadowEnemies: [],
+      timeLimit: null,
       sconces: [
         { x: 120, y: 300, phase: 0.4, color: "rgba(255, 165, 85, 0.28)" },
         { x: 460, y: 300, phase: 1.9, color: "rgba(94, 234, 212, 0.22)" },
@@ -189,7 +193,10 @@
         { x: 260, y: 240, w: 36, h: 36 },
         { x: 455, y: 260, w: 36, h: 36 },
         { x: 640, y: 120, w: 36, h: 36 },
-        { x: 820, y: 270, w: 36, h: 36 }
+        { x: 820, y: 270, w: 36, h: 36 },
+        // Narrow passage walls
+        { x: 245, y: 310, w: 65, h: 20 },
+        { x: 615, y: 205, w: 65, h: 20 }
       ],
       creaks: [
         { x: 220, y: 110, w: 95, h: 65 },
@@ -241,6 +248,16 @@
           speed: 88
         }
       ],
+      movingBlocks: [
+        { x: 225, y: 210, w: 44, h: 22, axis: "x", range: 70, speed: 1.6, phase: 0 },
+        { x: 420, y: 165, w: 22, h: 48, axis: "y", range: 65, speed: 1.9, phase: 1.4 },
+        { x: 755, y: 295, w: 48, h: 22, axis: "x", range: 85, speed: 2.1, phase: 2.6 }
+      ],
+      shadowEnemies: [
+        { x: 310, y: 360, r: 13, vx: 62, vy: 0, minX: 220, maxX: 335, minY: 360, maxY: 360 },
+        { x: 675, y: 260, r: 13, vx: 0, vy: 70, minX: 675, maxX: 675, minY: 235, maxY: 370 }
+      ],
+      timeLimit: 90,
       sconces: [
         { x: 175, y: 270, phase: 0.4, color: "rgba(255, 165, 85, 0.28)" },
         { x: 350, y: 350, phase: 1.7, color: "rgba(255, 145, 70, 0.24)" },
@@ -260,9 +277,10 @@
   // --- Game State ---
   let state = "title"; // title | playing | paused | gameover | victory
   let keys = {};
-  let player, shards, watchers, ripples, particles, dustMotes, sconces;
+  let player, shards, watchers, movingBlocks, shadowEnemies, ripples, particles, dustMotes, sconces;
   let noiseLevel = 0;
   let elapsedTime = 0;
+  let timeRemaining = null;
   let lastTime = 0;
   let stepTimer = 0;
   let creakCooldown = 0;
@@ -387,6 +405,13 @@
       alpha: 0.15 + Math.random() * 0.35
     }));
     sconces = cfg.sconces;
+    movingBlocks = (cfg.movingBlocks || []).map((b) => ({
+      ...b,
+      baseX: b.x,
+      baseY: b.y
+    }));
+    shadowEnemies = (cfg.shadowEnemies || []).map((e) => ({ ...e }));
+    timeRemaining = cfg.timeLimit;
     noiseLevel = 0;
     elapsedTime = 0;
     stepTimer = 0;
@@ -452,9 +477,10 @@
     }
   }
 
-  // Circle vs AABB collision resolution
+  // Circle vs AABB collision resolution (walls + moving obstacles)
   function resolveWalls(entity) {
-    for (const wall of WALLS) {
+    const obstacles = WALLS.concat(movingBlocks || []);
+    for (const wall of obstacles) {
       const closestX = Math.max(wall.x, Math.min(entity.x, wall.x + wall.w));
       const closestY = Math.max(wall.y, Math.min(entity.y, wall.y + wall.h));
       const dx = entity.x - closestX;
@@ -476,6 +502,45 @@
   function update(dt) {
     elapsedTime += dt;
     if (creakCooldown > 0) creakCooldown -= dt;
+
+    // Countdown timer (when active on level)
+    if (timeRemaining !== null) {
+      timeRemaining = Math.max(0, timeRemaining - dt);
+      if (timeRemaining <= 0) {
+        state = "gameover";
+        sfx.caught();
+        gameoverReasonEl.textContent = "Time ran out in Whisper Hall.";
+        showOverlay(gameoverScreen);
+        return;
+      }
+    }
+
+    // Update moving obstacles
+    for (const b of movingBlocks) {
+      const offset = Math.sin(elapsedTime * b.speed + b.phase) * b.range;
+      if (b.axis === "x") b.x = b.baseX + offset;
+      else b.y = b.baseY + offset;
+    }
+
+    // Update shadow enemies
+    for (const e of shadowEnemies) {
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+      if (e.x < e.minX || e.x > e.maxX) e.vx *= -1;
+      if (e.y < e.minY || e.y > e.maxY) e.vy *= -1;
+      if (player.invulnTimer <= 0 && Math.hypot(player.x - e.x, player.y - e.y) < player.r + e.r - 2) {
+        player.health = Math.max(0, player.health - 25);
+        player.invulnTimer = 1.1;
+        sfx.caught();
+        spawnParticles(player.x, player.y, "#f43f5e", 12);
+        if (player.health <= 0) {
+          state = "gameover";
+          gameoverReasonEl.textContent = "A Shadow Stalker consumed you in the narrow passage.";
+          showOverlay(gameoverScreen);
+          return;
+        }
+      }
+    }
 
     // Input vector
     let ix = 0;
@@ -744,6 +809,7 @@
   }
 
   function updateHUD(collectedCount = 0) {
+    timeLeftEl.textContent = timeRemaining === null ? "--" : `${Math.ceil(timeRemaining)}s`;
     shardCountEl.textContent = `${collectedCount} / ${totalShards}`;
     moveStateEl.textContent = player.moveState.toUpperCase();
     healthBarEl.style.width = `${Math.round((player.health / player.maxHealth) * 100)}%`;
@@ -908,7 +974,7 @@
     }
     ctx.globalAlpha = 1;
 
-    // 10. Textured Stone Walls with drop shadow
+    // 10. Textured Stone Walls & Moving Blockers with drop shadow
     ctx.save();
     ctx.shadowColor = "rgba(0, 0, 0, 0.75)";
     ctx.shadowBlur = 10;
@@ -919,7 +985,31 @@
       ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
       ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
     }
+    ctx.fillStyle = "#292524";
+    ctx.strokeStyle = "#f59e0b";
+    for (const b of movingBlocks) {
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.strokeRect(b.x, b.y, b.w, b.h);
+    }
     ctx.restore();
+
+    // 10b. Shadow Enemies
+    for (const e of shadowEnemies) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.r + 3, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(2, 4, 9, 0.85)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(244, 63, 94, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = "#f43f5e";
+      ctx.beginPath();
+      ctx.arc(e.x - 4, e.y - 2, 2, 0, Math.PI * 2);
+      ctx.arc(e.x + 4, e.y - 2, 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     // 11. Atmospheric Darkness & Dynamic Lighting Layer
     lightCtx.globalCompositeOperation = "source-over";
