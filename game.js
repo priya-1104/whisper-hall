@@ -335,6 +335,76 @@
         { x: 480, y: 305, phase: 1.6, color: "rgba(220, 80, 90, 0.22)" },
         { x: 780, y: 350, phase: 3.1, color: "rgba(94, 234, 212, 0.22)" }
       ]
+    },
+    4: {
+      name: "FINAL SANCTUM",
+      playerStart: { x: 65, y: 300 },
+      walls: [
+        { x: 0, y: 0, w: W, h: 20 },
+        { x: 0, y: H - 20, w: W, h: 20 },
+        { x: 0, y: 0, w: 20, h: H },
+        { x: W - 20, y: 0, w: 20, h: H },
+        { x: 150, y: 20, w: 22, h: 190 },
+        { x: 150, y: 380, w: 22, h: 200 },
+        { x: 300, y: 120, w: 22, h: 150 },
+        { x: 300, y: 340, w: 22, h: 150 },
+        { x: 450, y: 20, w: 22, h: 210 },
+        { x: 450, y: 370, w: 22, h: 210 },
+        { x: 610, y: 120, w: 22, h: 160 },
+        { x: 610, y: 340, w: 22, h: 160 },
+        { x: 770, y: 20, w: 22, h: 220 },
+        { x: 770, y: 360, w: 22, h: 220 }
+      ],
+      creaks: [
+        { x: 205, y: 250, w: 75, h: 75 },
+        { x: 505, y: 250, w: 80, h: 75 },
+        { x: 665, y: 150, w: 80, h: 70 }
+      ],
+      shadows: [
+        { x: 45, y: 45, w: 80, h: 75 },
+        { x: 350, y: 255, w: 80, h: 80 },
+        { x: 665, y: 460, w: 80, h: 85 }
+      ],
+      exit: { x: 895, y: 265, w: 45, h: 70 },
+      shards: [
+        { x: 225, y: 80 },
+        { x: 375, y: 510 },
+        { x: 530, y: 90 },
+        { x: 690, y: 515 },
+        { x: 840, y: 110 }
+      ],
+      watchers: [
+        { waypoints: [{ x: 225, y: 140 }, { x: 225, y: 490 }], speed: 94 },
+        { waypoints: [{ x: 375, y: 90 }, { x: 375, y: 450 }], speed: 96 },
+        { waypoints: [{ x: 530, y: 140 }, { x: 530, y: 490 }], speed: 98 },
+        { waypoints: [{ x: 840, y: 160 }, { x: 840, y: 490 }], speed: 102 }
+      ],
+      movingBlocks: [
+        { x: 345, y: 190, w: 50, h: 22, axis: "x", range: 65, speed: 3.0, phase: 0 },
+        { x: 660, y: 270, w: 22, h: 52, axis: "y", range: 75, speed: 3.1, phase: 1.4 }
+      ],
+      shadowEnemies: [
+        { x: 225, y: 300, r: 13, vx: 72, vy: 0, minX: 185, maxX: 280, minY: 300, maxY: 300 },
+        { x: 530, y: 300, r: 13, vx: 0, vy: 76, minX: 530, maxX: 530, minY: 190, maxY: 410 },
+        { x: 690, y: 300, r: 13, vx: 74, vy: 0, minX: 645, maxX: 750, minY: 300, maxY: 300 }
+      ],
+      voidFloors: [
+        { x: 205, y: 410, w: 65, h: 55, period: 4.0, phase: 0 },
+        { x: 500, y: 140, w: 65, h: 55, period: 4.0, phase: 2.0 },
+        { x: 660, y: 370, w: 65, h: 55, period: 3.8, phase: 1.0 }
+      ],
+      decoys: [
+        { x: 225, y: 520 },
+        { x: 375, y: 65 },
+        { x: 530, y: 520 },
+        { x: 690, y: 65 }
+      ],
+      timeLimit: 110,
+      sconces: [
+        { x: 150, y: 295, phase: 0.3, color: "rgba(255, 165, 85, 0.25)" },
+        { x: 450, y: 295, phase: 1.6, color: "rgba(220, 80, 90, 0.22)" },
+        { x: 770, y: 295, phase: 3.1, color: "rgba(94, 234, 212, 0.25)" }
+      ]
     }
   };
 
@@ -755,14 +825,14 @@
 
     // Check exit
     if (collectedCount === totalShards && pointInRect(player.x, player.y, EXIT_GATE)) {
-      if (levelIndex < 3) {
+      if (levelIndex < 4) {
         sfx.win();
         resetGame(levelIndex + 1);
         return;
       }
       state = "victory";
       sfx.win();
-      victoryStatsEl.textContent = `Escaped in ${elapsedTime.toFixed(1)}s with all ${totalShards} Resonance Shards.`;
+      victoryStatsEl.textContent = `Escaped the Final Sanctum in ${elapsedTime.toFixed(1)}s with all ${totalShards} Resonance Shards.`;
       showOverlay(victoryScreen);
       return;
     }
